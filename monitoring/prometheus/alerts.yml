@@ -1,0 +1,139 @@
+groups:
+  - name: sayt-va-servislar
+    rules:
+      - alert: SiteDown
+        expr: probe_success{job=~"web_probe|api_probe"} == 0
+        for: 2m
+        labels: {severity: critical}
+        annotations:
+          summary: "{{ $labels.instance }} ochilmayapti"
+
+      - alert: ServiceDown
+        expr: probe_success{job=~"internal_probe|tcp_probe"} == 0
+        for: 2m
+        labels: {severity: critical}
+        annotations:
+          summary: "Ichki servis ishlamayapti: {{ $labels.instance }} ({{ $labels.kind }})"
+
+      - alert: SiteServerError
+        expr: probe_http_status_code{job=~"web_probe|api_probe"} >= 500
+        for: 2m
+        labels: {severity: critical}
+        annotations:
+          summary: "{{ $labels.instance }} server xatosi qaytaryapti (HTTP {{ $value }})"
+
+      - alert: SiteSlow
+        expr: probe_duration_seconds{job=~"web_probe|api_probe"} > 3
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: "{{ $labels.instance }} sekin javob beryapti ({{ $value | printf \"%.1f\" }} s)"
+
+      - alert: SSLExpiresSoon
+        expr: (probe_ssl_earliest_cert_expiry{job=~"web_probe|api_probe"} - time()) / 86400 < 14
+        for: 10m
+        labels: {severity: warning}
+        annotations:
+          summary: "{{ $labels.instance }} SSL sertifikati {{ $value | printf \"%.0f\" }} kunda tugaydi"
+
+  - name: pm2
+    rules:
+      - alert: PM2ProcessDown
+        expr: pm2_process_up == 0
+        for: 1m
+        labels: {severity: critical}
+        annotations:
+          summary: "PM2 jarayon to'xtagan: {{ $labels.name }}"
+
+      - alert: PM2Restarted
+        expr: increase(pm2_process_restarts_total[10m]) > 0
+        labels: {severity: warning}
+        annotations:
+          summary: "PM2 jarayon qayta ishga tushdi: {{ $labels.name }} (deploy yoki qulash)"
+
+      - alert: PM2MetricsMissing
+        expr: absent(pm2_process_up)
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: "PM2 metrikalari kelmayapti (cron skripti ishlamayapti)"
+
+  - name: docker
+    rules:
+      - alert: DockerContainerGone
+        expr: time() - container_last_seen{name!=""} > 60
+        for: 1m
+        labels: {severity: critical}
+        annotations:
+          summary: "Docker konteyner to'xtagan yoki yo'q: {{ $labels.name }}"
+
+      - alert: DockerContainerRestarted
+        expr: changes(container_start_time_seconds{name!=""}[10m]) > 0
+        labels: {severity: warning}
+        annotations:
+          summary: "Docker konteyner qayta ishga tushdi: {{ $labels.name }}"
+
+      - alert: DockerContainerHighMemory
+        expr: container_memory_working_set_bytes{name!=""} > 1.5e9
+        for: 10m
+        labels: {severity: warning}
+        annotations:
+          summary: "Konteyner {{ $labels.name }} 1.5 GB dan ko'p RAM ishlatmoqda"
+
+  - name: server
+    rules:
+      - alert: ServerRebooted
+        expr: changes(node_boot_time_seconds[10m]) > 0
+        labels: {severity: warning}
+        annotations:
+          summary: "Server qayta yuklandi"
+
+      - alert: SystemdServiceDown
+        expr: node_systemd_unit_state{state="active"} == 0
+        for: 2m
+        labels: {severity: critical}
+        annotations:
+          summary: "Tizim servisi ishlamayapti: {{ $labels.name }}"
+
+      - alert: HighCPU
+        expr: 100 - avg(rate(node_cpu_seconds_total{mode="idle"}[5m])) * 100 > 85
+        for: 10m
+        labels: {severity: warning}
+        annotations:
+          summary: "CPU {{ $value | printf \"%.0f\" }}% (10 daqiqadan beri yuqori)"
+
+      - alert: HighMemory
+        expr: (1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes) * 100 > 90
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: "RAM {{ $value | printf \"%.0f\" }}% to'lgan"
+
+      - alert: DiskAlmostFull
+        expr: (1 - node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"}) * 100 > 85
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: "Disk {{ $value | printf \"%.0f\" }}% to'lgan"
+
+      - alert: PostgresTooManyConnections
+        expr: sum(pg_stat_activity_count) > 80
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: "PostgreSQL ulanishlari ko'p: {{ $value }}"
+
+  - name: monitoring-o-zi
+    rules:
+      - alert: MonitoringTargetDown
+        expr: up == 0
+        for: 3m
+        labels: {severity: warning}
+        annotations:
+          summary: "Monitoring komponenti ishlamayapti: {{ $labels.job }}"
+
+      - alert: Watchdog
+        expr: vector(1)
+        labels: {severity: none}
+        annotations:
+          summary: "Monitoring tirik. Har kuni bir marta yuboriladi."

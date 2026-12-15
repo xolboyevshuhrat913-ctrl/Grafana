@@ -1,0 +1,31 @@
+global:
+  resolve_timeout: 5m
+
+route:
+  receiver: telegram
+  group_by: [alertname]
+  group_wait: 20s
+  group_interval: 2m
+  repeat_interval: 4h
+  routes:
+    - matchers: [alertname="Watchdog"]
+      receiver: telegram
+      group_wait: 30s
+      repeat_interval: 24h
+    - matchers: [severity="info"]
+      receiver: telegram
+      repeat_interval: 12h
+
+receivers:
+  - name: telegram
+    telegram_configs:
+      - bot_token_file: /etc/alertmanager/telegram_token
+        chat_id: ${TELEGRAM_CHAT_ID}
+        parse_mode: HTML
+        send_resolved: true
+        message: |-
+          {{ if eq .Status "firing" }}🔥 <b>MUAMMO</b>{{ else }}✅ <b>HAL BO'LDI</b>{{ end }} (ARCH DESIGN server)
+          {{ range .Alerts }}
+          <b>{{ .Labels.alertname }}</b> [{{ .Labels.severity }}]
+          {{ .Annotations.summary }}
+          {{ end }}

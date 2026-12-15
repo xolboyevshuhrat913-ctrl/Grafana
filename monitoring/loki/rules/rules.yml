@@ -1,0 +1,44 @@
+groups:
+  - name: loglar
+    rules:
+      - alert: Nginx5xx
+        expr: |
+          sum(count_over_time({job="nginx", log_type="access"} | regexp `" (?P<status>\d{3}) ` | status=~"5.." [5m])) > 5
+        labels: {severity: critical}
+        annotations:
+          summary: "Nginx: oxirgi 5 daqiqada {{ $value }} ta 5xx xato"
+
+      - alert: BackendErrors
+        expr: |
+          sum(count_over_time({job="pm2"} |~ "(?i)error|exception|unhandled" [5m])) > 20
+        labels: {severity: warning}
+        annotations:
+          summary: "Backend/frontend loglarida xatolar ko'p: {{ $value }} qator (5 daqiqa)"
+
+      - alert: PostgresErrors
+        expr: |
+          sum(count_over_time({job="postgres"} |~ "ERROR|FATAL|PANIC" [5m])) > 10
+        labels: {severity: warning}
+        annotations:
+          summary: "PostgreSQL loglarida xatolar: {{ $value }} qator (5 daqiqa)"
+
+      - alert: SSHBruteForce
+        expr: |
+          sum(count_over_time({job="journal"} |= "sshd" |= "Failed password" [5m])) > 20
+        labels: {severity: warning}
+        annotations:
+          summary: "SSH ga parol tanlash urinishlari: {{ $value }} marta (5 daqiqa)"
+
+      - alert: SSHLogin
+        expr: |
+          sum(count_over_time({job="journal"} |= "sshd" |= "Accepted" [5m])) > 0
+        labels: {severity: info}
+        annotations:
+          summary: "Serverga SSH orqali kirildi ({{ $value }} marta, 5 daqiqa ichida)"
+
+      - alert: SudoUsed
+        expr: |
+          sum(count_over_time({job="journal"} |= "sudo" |= "COMMAND=" [5m])) > 0
+        labels: {severity: info}
+        annotations:
+          summary: "sudo buyrug'i ishlatildi ({{ $value }} marta, 5 daqiqa ichida)"

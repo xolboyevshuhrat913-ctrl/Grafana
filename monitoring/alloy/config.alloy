@@ -1,0 +1,69 @@
+loki.write "default" {
+  endpoint {
+    url = "http://127.0.0.1:3100/loki/api/v1/push"
+  }
+}
+
+// ---------- Nginx ----------
+local.file_match "nginx" {
+  path_targets = [
+    {__path__ = "/var/log/nginx/*access*.log", job = "nginx", log_type = "access"},
+    {__path__ = "/var/log/nginx/*error*.log",  job = "nginx", log_type = "error"},
+  ]
+}
+loki.source.file "nginx" {
+  targets    = local.file_match.nginx.targets
+  forward_to = [loki.write.default.receiver]
+}
+
+// ---------- PM2 (backend, arch-frontend) ----------
+local.file_match "pm2" {
+  path_targets = [{__path__ = "/pm2logs/*.log", job = "pm2"}]
+}
+loki.source.file "pm2" {
+  targets    = local.file_match.pm2.targets
+  forward_to = [loki.write.default.receiver]
+}
+
+// ---------- PostgreSQL ----------
+local.file_match "postgres" {
+  path_targets = [{__path__ = "/var/log/postgresql/*.log", job = "postgres"}]
+}
+loki.source.file "postgres" {
+  targets    = local.file_match.postgres.targets
+  forward_to = [loki.write.default.receiver]
+}
+
+// ---------- Tizim: ssh, sudo, systemd (journal) ----------
+loki.relabel "journal" {
+  forward_to = []
+  rule {
+    source_labels = ["__journal__systemd_unit"]
+    target_label  = "unit"
+  }
+}
+loki.source.journal "system" {
+  max_age        = "12h"
+  labels         = {job = "journal"}
+  relabel_rules  = loki.relabel.journal.rules
+  forward_to     = [loki.write.default.receiver]
+}
+
+// ---------- Docker konteyner loglari ----------
+discovery.docker "local" {
+  host = "unix:///var/run/docker.sock"
+}
+discovery.relabel "docker" {
+  targets = discovery.docker.local.targets
+  rule {
+    source_labels = ["__meta_docker_container_name"]
+    regex         = "/(.*)"
+    target_label  = "container"
+  }
+}
+loki.source.docker "local" {
+  host       = "unix:///var/run/docker.sock"
+  targets    = discovery.relabel.docker.output
+  labels     = {job = "docker"}
+  forward_to = [loki.write.default.receiver]
+}

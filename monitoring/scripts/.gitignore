@@ -1,0 +1,36 @@
+# .gitignore
+
+# Maxfiy ma'lumotlar va muhit sozlamalari (hech qachon GitHub'ga tushmasligi kerak!)
+.env
+.env.local
+.env.*.local
+
+# Python kesh va vaqtinchalik fayllari
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.venv/
+venv/
+ENV/
+
+# Operatsion tizim va IDE fayllari
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Log fayllar
+*.log
+
+# Docker/Compose lokal fayllari
+docker-compose.override.yml
+
+.env
+__pycache__/
+*.pyc
+venv/
+.venv/
+.idea/
+.vscode/
+
